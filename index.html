@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ARTE Web — Creación, Diseño y Mantenimiento Web</title>
+<meta name="description" content="ARTE Web. Estudio de creación, diseño y mantenimiento web. Sitios profesionales, artísticos e interactivos." />
+
+<!-- Tailwind CSS -->
+<script src="https://cdn.tailwindcss.com"></script>
+
+<!-- Fuentes: display dramática + body refinado -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..900;1,9..144,300..900&family=Space+Mono:wght@400;700&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+<!-- Three.js -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+<style>
+  :root{
+    --orange: #ff6b1a;
+    --orange-soft: #ff9248;
+    --purple: #7b2ff7;
+    --magenta: #e91e8c;
+    --blue: #2b5cff;
+    --yellow: #ffc107;
+    --cream: #f4ede2;
+    --ink: #0a0a0a;
+  }
+
+  *{ -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+
+  html, body{
+    background: var(--ink);
+    color: var(--cream);
+    font-family: 'Outfit', sans-serif;
+    overflow-x: hidden;
+    cursor: none; /* cursor personalizado */
+  }
+
+  .font-display{ font-family: 'Fraunces', serif; font-variation-settings: "opsz" 144, "SOFT" 100; }
+  .font-mono{ font-family: 'Space Mono', monospace; }
+
+  /* Canvas Three.js de fondo */
+  #bg-canvas{
+    position: fixed; inset: 0;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  /* Cursor personalizado */
+  .cursor-dot, .cursor-ring{
+    position: fixed; top: 0; left: 0;
+    pointer-events: none; z-index: 9999;
+    border-radius: 9999px;
+    transform: translate(-50%, -50%);
+    will-change: transform;
+  }
+  .cursor-dot{
+    width: 6px; height: 6px;
+    background: var(--yellow);
+    transition: transform .15s ease, background .2s ease;
+  }
+  .cursor-ring{
+    width: 38px; height: 38px;
+    border: 1.5px solid var(--cream);
+    mix-blend-mode: difference;
+    transition: transform .25s cubic-bezier(.2,.8,.2,1), width .25s, height .25s, border-color .25s;
+  }
+  .cursor-ring.hover{
+    width: 70px; height: 70px;
+    border-color: var(--yellow);
+  }
+
+  /* Ruido sutil sobre todo */
+  .noise::before{
+    content: "";
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.35 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+    opacity: .35;
+    mix-blend-mode: overlay;
+    pointer-events: none;
+    z-index: 50;
+  }
+
+  /* Texto degradado vibrante */
+  .gradient-text{
+    background: linear-gradient(110deg, var(--orange) 0%, var(--magenta) 35%, var(--purple) 65%, var(--blue) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* Marquesina */
+  @keyframes scrollX {
+    from { transform: translateX(0); }
+    to   { transform: translateX(-50%); }
+  }
+  .marquee-track{
+    display: inline-flex;
+    animation: scrollX 28s linear infinite;
+  }
+
+  /* Entrada con stagger */
+  @keyframes riseIn{
+    from{ opacity:0; transform: translateY(28px) skewY(2deg); filter: blur(8px); }
+    to  { opacity:1; transform: translateY(0) skewY(0); filter: blur(0); }
+  }
+  .rise{ opacity:0; animation: riseIn 1.1s cubic-bezier(.2,.8,.2,1) forwards; }
+
+  /* Botón "magnético" */
+  .btn-magnet{
+    transition: transform .25s cubic-bezier(.2,.8,.2,1), box-shadow .25s ease;
+  }
+
+  /* Tarjetas con borde gradiente */
+  .grad-border{
+    position: relative;
+    background: rgba(244,237,226,0.03);
+    border-radius: 22px;
+    overflow: hidden;
+    backdrop-filter: blur(8px);
+  }
+  .grad-border::before{
+    content:"";
+    position:absolute; inset:0;
+    padding:1px;
+    border-radius: 22px;
+    background: linear-gradient(135deg, var(--orange), var(--magenta), var(--purple), var(--blue));
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+            mask-composite: exclude;
+    opacity:.55;
+    pointer-events:none;
+  }
+  .grad-border:hover::before{ opacity:1; }
+
+  /* Etiqueta "kicker" */
+  .kicker{
+    display:inline-flex; align-items:center; gap:.6rem;
+    font-family:'Space Mono', monospace;
+    font-size: 11px;
+    letter-spacing: .25em;
+    text-transform: uppercase;
+    color: var(--yellow);
+  }
+  .kicker .dot{
+    width:6px; height:6px; border-radius:9999px; background: var(--yellow);
+    box-shadow: 0 0 12px var(--yellow);
+    animation: pulse 1.6s ease-in-out infinite;
+  }
+  @keyframes pulse{ 50%{ opacity:.35; transform: scale(.7);} }
+
+  /* Borde diagonal en hero */
+  .slash-divider{
+    background:
+      repeating-linear-gradient(
+        135deg,
+        var(--yellow) 0 6px,
+        transparent 6px 14px
+      );
+    height: 14px;
+  }
+
+  /* Efecto subrayado animado */
+  .link-line{
+    position: relative;
+  }
+  .link-line::after{
+    content:""; position:absolute; left:0; bottom:-4px;
+    width: 100%; height: 1px; background: currentColor;
+    transform-origin: right; transform: scaleX(0);
+    transition: transform .45s cubic-bezier(.65,.05,.36,1);
+  }
+  .link-line:hover::after{ transform-origin: left; transform: scaleX(1); }
+
+  /* Mejor focus */
+  a:focus-visible, button:focus-visible{
+    outline: 2px solid var(--yellow);
+    outline-offset: 4px;
+    border-radius: 6px;
+  }
+
+  /* Responsive cursor */
+  @media (max-width: 768px) and (hover: none){
+    body{ cursor: auto; }
+    .cursor-dot, .cursor-ring{ display:none; }
+  }
+</style>
+</head>
+
+<body class="noise relative">
+
+<!-- Cursor -->
+<div class="cursor-dot" id="cursorDot"></div>
+<div class="cursor-ring" id="cursorRing"></div>
+
+<!-- Canvas Three.js -->
+<canvas id="bg-canvas"></canvas>
+
+<!-- Capa principal -->
+<div class="relative z-10">
+
+  <!-- NAV -->
+  <header class="px-6 md:px-12 pt-7 flex items-center justify-between">
+    <a href="#" class="flex items-center gap-3 group">
+      <span class="relative inline-block w-9 h-9">
+        <span class="absolute inset-0 rounded-full bg-[var(--orange)] mix-blend-screen group-hover:translate-x-1 transition-transform"></span>
+        <span class="absolute inset-0 rounded-full bg-[var(--purple)] mix-blend-screen translate-x-2 -translate-y-1 group-hover:translate-x-0 transition-transform"></span>
+        <span class="absolute inset-0 rounded-full bg-[var(--blue)] mix-blend-screen -translate-x-2 translate-y-1 group-hover:translate-y-0 transition-transform"></span>
+      </span>
+      <span class="font-display text-xl tracking-tight">arte<span class="text-[var(--yellow)]">·</span>web</span>
+    </a>
+
+    <nav class="hidden md:flex items-center gap-9 text-sm">
+      <a href="#servicios" class="link-line">Servicios</a>
+      <a href="#trabajo" class="link-line">Estudio</a>
+      <a href="#proceso" class="link-line">Proceso</a>
+      <a href="#contacto" class="link-line">Contacto</a>
+    </nav>
+
+    <a href="#contacto" data-magnet
+       class="btn-magnet inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[var(--cream)] text-black text-sm font-medium hover:shadow-[0_0_40px_rgba(255,193,7,.45)]">
+      Empieza tu proyecto
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+    </a>
+  </header>
+
+  <!-- HERO -->
+  <section class="px-6 md:px-12 pt-12 md:pt-16 pb-10 relative">
+    <div class="max-w-7xl mx-auto">
+
+      <div class="kicker rise" style="animation-delay:.05s">
+        <span class="dot"></span> Estudio digital · Vigo, Galicia
+      </div>
+
+      <h1 class="font-display leading-[0.9] tracking-tight mt-6 text-[14vw] md:text-[9.5rem] rise" style="animation-delay:.15s">
+        <span class="block">Hacemos</span>
+        <span class="block">
+          <span class="gradient-text italic">arte</span>
+          <span class="text-[var(--cream)]">,</span>
+          <span class="text-[var(--cream)]/80"> no plantillas.</span>
+        </span>
+      </h1>
+
+      <div class="grid md:grid-cols-12 gap-8 mt-10">
+        <p class="md:col-span-6 md:col-start-1 text-lg md:text-xl text-[var(--cream)]/80 max-w-xl rise" style="animation-delay:.35s">
+          Diseñamos, programamos y mantenemos sitios web que <em class="italic font-display">se sienten distintos</em>. Identidad real, código limpio, animación cuidada. Para marcas que no quieren parecerse a nadie.
+        </p>
+
+        <div class="md:col-span-5 md:col-start-8 flex md:justify-end items-end gap-3 rise" style="animation-delay:.5s">
+          <a href="#contacto" data-magnet
+             class="btn-magnet inline-flex items-center gap-3 px-6 py-3.5 rounded-full bg-[var(--yellow)] text-black font-medium hover:bg-white">
+            Hablemos del tuyo
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </a>
+          <a href="#trabajo" data-magnet
+             class="btn-magnet inline-flex items-center gap-3 px-6 py-3.5 rounded-full border border-[var(--cream)]/30 hover:border-[var(--yellow)] hover:text-[var(--yellow)]">
+            Ver estudio
+          </a>
+        </div>
+      </div>
+
+      <!-- Stats -->
+      <div class="mt-14 md:mt-20 grid grid-cols-2 md:grid-cols-4 gap-px bg-[var(--cream)]/10 rounded-2xl overflow-hidden rise" style="animation-delay:.7s">
+        <div class="bg-[var(--ink)] p-6">
+          <div class="font-display text-5xl gradient-text">+60</div>
+          <div class="font-mono text-[11px] uppercase tracking-widest text-[var(--cream)]/60 mt-2">Proyectos lanzados</div>
+        </div>
+        <div class="bg-[var(--ink)] p-6">
+          <div class="font-display text-5xl gradient-text">99<span class="text-2xl">/100</span></div>
+          <div class="font-mono text-[11px] uppercase tracking-widest text-[var(--cream)]/60 mt-2">Lighthouse medio</div>
+        </div>
+        <div class="bg-[var(--ink)] p-6">
+          <div class="font-display text-5xl gradient-text">3</div>
+          <div class="font-mono text-[11px] uppercase tracking-widest text-[var(--cream)]/60 mt-2">Sem. al primer borrador</div>
+        </div>
+        <div class="bg-[var(--ink)] p-6">
+          <div class="font-display text-5xl gradient-text">24/7</div>
+          <div class="font-mono text-[11px] uppercase tracking-widest text-[var(--cream)]/60 mt-2">Soporte y mantenimiento</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- DIVISOR DIAGONAL -->
+  <div class="slash-divider opacity-90"></div>
+
+  <!-- MARQUESINA -->
+  <section class="py-7 border-y border-[var(--cream)]/10 overflow-hidden bg-[var(--ink)]/60 backdrop-blur">
+    <div class="marquee-track whitespace-nowrap font-display text-5xl md:text-6xl">
+      <span class="px-8">Diseño Web</span><span class="px-8 text-[var(--orange)]">✶</span>
+      <span class="px-8 italic">Branding digital</span><span class="px-8 text-[var(--magenta)]">✶</span>
+      <span class="px-8">3D &amp; Motion</span><span class="px-8 text-[var(--purple)]">✶</span>
+      <span class="px-8 italic">E-commerce</span><span class="px-8 text-[var(--blue)]">✶</span>
+      <span class="px-8">Mantenimiento</span><span class="px-8 text-[var(--yellow)]">✶</span>
+      <!-- duplicado para loop -->
+      <span class="px-8">Diseño Web</span><span class="px-8 text-[var(--orange)]">✶</span>
+      <span class="px-8 italic">Branding digital</span><span class="px-8 text-[var(--magenta)]">✶</span>
+      <span class="px-8">3D &amp; Motion</span><span class="px-8 text-[var(--purple)]">✶</span>
+      <span class="px-8 italic">E-commerce</span><span class="px-8 text-[var(--blue)]">✶</span>
+      <span class="px-8">Mantenimiento</span><span class="px-8 text-[var(--yellow)]">✶</span>
+    </div>
+  </section>
+
+  <!-- SERVICIOS -->
+  <section id="servicios" class="px-6 md:px-12 py-20 md:py-28 max-w-7xl mx-auto">
+    <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-6 mb-12">
+      <div>
+        <div class="kicker"><span class="dot"></span> 01 — Servicios</div>
+        <h2 class="font-display text-5xl md:text-7xl mt-4 leading-[0.95]">
+          Lo que <span class="italic gradient-text">hacemos</span><br/>mejor que nadie.
+        </h2>
+      </div>
+      <p class="max-w-md text-[var(--cream)]/70">
+        Cuatro especialidades, una obsesión: que tu web se vea, funcione y se mantenga como una pieza de autor.
+      </p>
+    </div>
+
+    <div class="grid md:grid-cols-2 gap-5">
+      <!-- card -->
+      <article data-magnet class="grad-border p-7 md:p-9 group btn-magnet">
+        <div class="flex items-start justify-between">
+          <span class="font-mono text-xs text-[var(--cream)]/50">/ 01</span>
+          <span class="text-[var(--orange)] text-3xl">◐</span>
+        </div>
+        <h3 class="font-display text-3xl md:text-4xl mt-8">Diseño web a medida</h3>
+        <p class="text-[var(--cream)]/70 mt-3">Wireframes, dirección de arte y maquetación. Una identidad coherente del logo al footer.</p>
+        <div class="mt-7 flex flex-wrap gap-2 text-xs">
+          <span class="px-3 py-1 rounded-full border border-[var(--cream)]/15">UI/UX</span>
+          <span class="px-3 py-1 rounded-full border border-[var(--cream)]/15">Art direction</span>
+          <span class="px-3 py-1 rounded-full border border-[var(--cream)]/15">Prototipado</span>
+        </div>
+      </article>
+
+      <article data-magnet class="grad-border p-7 md:p-9 group btn-magnet">
+        <div class="flex items-start justify-between">
+          <span class="font-mono text-xs text-[var(--cream)]/50">/ 02</span>
+          <span class="text-[var(--magenta)] text-3xl">✦</span>
+        </div>
+        <h3 class="font-display text-3xl md:text-4xl mt-8">Desarrollo &amp; código</h3>
+        <p class="text-[var(--cream)]/70 mt-3">HTML semántico, Tailwind, animación con Three.js o GSAP. Limpio, rápido y accesible.</p>
+        <div class="mt-7 flex flex-wrap gap-2 text-xs">
+          <span class="px-3 py-1 rounded-full border border-[var(--cream)]/15">Tailwind</span>
+          <span class="px-3 py-1 rounded-full border border-[var(--cream)]/15">Three.js</span>
+          <span class="px-3 py-1 rounded-full border border-[var(--cream)]/15">CMS</span>
+        </div>
+      </article>
+
+      <article data-magnet class="grad-border p-7 md:p-9 group btn-magnet">
+        <div class="flex items-start justify-between">
+          <span class="font-mono text-xs text-[var(--cream)]/50">/ 03</span>
+          <span class="text-[var(--purple)] text-3xl">◇</span>
+        </div>
+        <h3 class="font-display text-3xl md:text-4xl mt-8">3D, Motion &amp; WebGL</h3>
+        <p class="text-[var(--cream)]/70 mt-3">Hero scenes, partículas reactivas, transiciones cinematográficas. Sin sacrificar rendimiento.</p>
+        <div class="mt-7 flex flex-wrap gap-2 text-xs">
+          <span class="px-3 py-1 rounded-full border border-[var(--cream)]/15">WebGL</span>
+          <span class="px-3 py-1 rounded-full border border-[var(--cream)]/15">Shaders</span>
+          <span class="px-3 py-1 rounded-full border border-[var(--cream)]/15">Lottie</span>
+        </div>
+      </article>
+
+      <article data-magnet class="grad-border p-7 md:p-9 group btn-magnet">
+        <div class="flex items-start justify-between">
+          <span class="font-mono text-xs text-[var(--cream)]/50">/ 04</span>
+          <span class="text-[var(--blue)] text-3xl">▲</span>
+        </div>
+        <h3 class="font-display text-3xl md:text-4xl mt-8">Mantenimiento continuo</h3>
+        <p class="text-[var(--cream)]/70 mt-3">Hosting, backups, actualizaciones, SEO técnico y mejoras mensuales. Tu web, siempre al día.</p>
+        <div class="mt-7 flex flex-wrap gap-2 text-xs">
+          <span class="px-3 py-1 rounded-full border border-[var(--cream)]/15">SEO</span>
+          <span class="px-3 py-1 rounded-full border border-[var(--cream)]/15">Hosting</span>
+          <span class="px-3 py-1 rounded-full border border-[var(--cream)]/15">Analítica</span>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- PROCESO -->
+  <section id="proceso" class="px-6 md:px-12 py-20 md:py-28 max-w-7xl mx-auto">
+    <div class="grid md:grid-cols-12 gap-10">
+      <div class="md:col-span-5">
+        <div class="kicker"><span class="dot"></span> 02 — Proceso</div>
+        <h2 class="font-display text-5xl md:text-6xl mt-4 leading-[0.95]">
+          Del <span class="italic">brief</span><br/>al <span class="gradient-text italic">live</span>.
+        </h2>
+        <p class="text-[var(--cream)]/70 mt-6 max-w-md">
+          Un método ordenado para resultados sorprendentes. Cero sorpresas en factura, todas en pantalla.
+        </p>
+      </div>
+
+      <ol class="md:col-span-7 space-y-3">
+        <li class="grad-border p-6 flex gap-6 items-start">
+          <span class="font-display text-4xl text-[var(--orange)]">01</span>
+          <div>
+            <h4 class="font-display text-2xl">Descubrimiento</h4>
+            <p class="text-[var(--cream)]/65 mt-1">Llamada, brief, referencias y objetivos medibles.</p>
+          </div>
+        </li>
+        <li class="grad-border p-6 flex gap-6 items-start">
+          <span class="font-display text-4xl text-[var(--magenta)]">02</span>
+          <div>
+            <h4 class="font-display text-2xl">Dirección de arte</h4>
+            <p class="text-[var(--cream)]/65 mt-1">Moodboard, paleta, tipografía y dos rutas creativas.</p>
+          </div>
+        </li>
+        <li class="grad-border p-6 flex gap-6 items-start">
+          <span class="font-display text-4xl text-[var(--purple)]">03</span>
+          <div>
+            <h4 class="font-display text-2xl">Diseño &amp; código</h4>
+            <p class="text-[var(--cream)]/65 mt-1">UI por sección, prototipo navegable, desarrollo limpio.</p>
+          </div>
+        </li>
+        <li class="grad-border p-6 flex gap-6 items-start">
+          <span class="font-display text-4xl text-[var(--blue)]">04</span>
+          <div>
+            <h4 class="font-display text-2xl">Lanzamiento &amp; cuidado</h4>
+            <p class="text-[var(--cream)]/65 mt-1">QA, despliegue, formación y plan de mantenimiento.</p>
+          </div>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- CTA / CONTACTO -->
+  <section id="contacto" class="px-6 md:px-12 py-20 md:py-28 max-w-7xl mx-auto">
+    <div class="relative grad-border p-10 md:p-16 overflow-hidden">
+      <div class="absolute -top-24 -right-24 w-96 h-96 rounded-full bg-[var(--magenta)]/40 blur-3xl pointer-events-none"></div>
+      <div class="absolute -bottom-24 -left-24 w-96 h-96 rounded-full bg-[var(--blue)]/40 blur-3xl pointer-events-none"></div>
+
+      <div class="relative">
+        <div class="kicker"><span class="dot"></span> 03 — Próximo proyecto</div>
+        <h2 class="font-display text-5xl md:text-7xl leading-[0.95] mt-4 max-w-4xl">
+          ¿Tienes una idea?<br/>
+          <span class="italic gradient-text">La pintamos juntos.</span>
+        </h2>
+
+        <div class="mt-10 flex flex-col md:flex-row gap-4 md:items-center">
+          <a href="mailto:hola@arteweb.es" data-magnet
+             class="btn-magnet inline-flex items-center gap-3 px-7 py-4 rounded-full bg-[var(--yellow)] text-black font-medium hover:bg-white">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
+            hola@arteweb.es
+          </a>
+          <a href="tel:+34000000000" data-magnet
+             class="btn-magnet inline-flex items-center gap-3 px-7 py-4 rounded-full border border-[var(--cream)]/25 hover:border-[var(--yellow)] hover:text-[var(--yellow)]">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92Z"/></svg>
+            Agenda una llamada
+          </a>
+        </div>
+
+        <div class="mt-10 grid md:grid-cols-3 gap-6 text-sm text-[var(--cream)]/70">
+          <div>
+            <div class="font-mono text-[11px] uppercase tracking-widest text-[var(--yellow)]">Estudio</div>
+            <p class="mt-1">Vigo · Galicia · ES</p>
+          </div>
+          <div>
+            <div class="font-mono text-[11px] uppercase tracking-widest text-[var(--yellow)]">Disponibilidad</div>
+            <p class="mt-1">Aceptando 2 proyectos · Q3 · 2026</p>
+          </div>
+          <div>
+            <div class="font-mono text-[11px] uppercase tracking-widest text-[var(--yellow)]">Síguenos</div>
+            <p class="mt-1 flex gap-4">
+              <a href="#" class="link-line">Instagram</a>
+              <a href="#" class="link-line">Behance</a>
+              <a href="#" class="link-line">LinkedIn</a>
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FOOTER -->
+  <footer class="px-6 md:px-12 pb-10 pt-6 max-w-7xl mx-auto flex flex-col md:flex-row items-start md:items-center justify-between gap-4 text-xs font-mono text-[var(--cream)]/45">
+    <div>© 2026 ARTE Web · Hecho a mano en Galicia</div>
+    <div class="flex items-center gap-2">
+      <span class="w-2 h-2 rounded-full bg-[var(--yellow)] animate-pulse"></span>
+      Mueve el cursor — la escena reacciona.
+    </div>
+  </footer>
+</div>
+
+<script>
+/* =========================================================
+   THREE.JS — Escena de fondo: anillos orgánicos + partículas
+   Reacciona al ratón. Bajo coste, alto impacto.
+========================================================= */
+(() => {
+  const canvas = document.getElementById('bg-canvas');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2(0x0a0a0a, 0.05);
+
+  const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 100);
+  camera.position.set(0, 0, 8);
+
+  // Luces
+  scene.add(new THREE.AmbientLight(0xffffff, 0.35));
+  const p1 = new THREE.PointLight(0xff6b1a, 1.6, 30); p1.position.set(-6, 4, 4); scene.add(p1);
+  const p2 = new THREE.PointLight(0x7b2ff7, 1.3, 30); p2.position.set( 6, -3, 3); scene.add(p2);
+  const p3 = new THREE.PointLight(0x2b5cff, 1.1, 30); p3.position.set( 0, 5, -2); scene.add(p3);
+
+  // Grupo principal
+  const group = new THREE.Group();
+  scene.add(group);
+
+  // Toros (anillos) en distintos colores
+  const ringData = [
+    { color: 0xff6b1a, r: 2.2, t: 0.06, rot: [0.6, 0.3, 0] },
+    { color: 0xe91e8c, r: 1.7, t: 0.05, rot: [-0.4, 0.7, 0.2] },
+    { color: 0x7b2ff7, r: 2.6, t: 0.04, rot: [0.2, -0.5, 0.4] },
+    { color: 0x2b5cff, r: 1.3, t: 0.07, rot: [0.8, 0.1, -0.3] },
+    { color: 0xffc107, r: 3.0, t: 0.025, rot: [-0.2, 0.4, 0.6] },
+  ];
+  const rings = ringData.map(d => {
+    const geo = new THREE.TorusGeometry(d.r, d.t, 32, 200);
+    const mat = new THREE.MeshStandardMaterial({
+      color: d.color,
+      roughness: 0.35,
+      metalness: 0.55,
+      emissive: d.color,
+      emissiveIntensity: 0.18,
+    });
+    const m = new THREE.Mesh(geo, mat);
+    m.rotation.set(d.rot[0], d.rot[1], d.rot[2]);
+    group.add(m);
+    return m;
+  });
+
+  // Esfera blob central (icosaedro deformado)
+  const blobGeo = new THREE.IcosahedronGeometry(0.85, 4);
+  const basePositions = blobGeo.attributes.position.array.slice();
+  const blobMat = new THREE.MeshStandardMaterial({
+    color: 0xf4ede2,
+    roughness: 0.15,
+    metalness: 0.9,
+    flatShading: false,
+  });
+  const blob = new THREE.Mesh(blobGeo, blobMat);
+  group.add(blob);
+
+  // Partículas
+  const PARTICLES = 600;
+  const pGeo = new THREE.BufferGeometry();
+  const pPos = new Float32Array(PARTICLES * 3);
+  for (let i = 0; i < PARTICLES; i++) {
+    const r = 6 + Math.random() * 8;
+    const theta = Math.random() * Math.PI * 2;
+    const phi = Math.acos(2 * Math.random() - 1);
+    pPos[i*3]   = r * Math.sin(phi) * Math.cos(theta);
+    pPos[i*3+1] = r * Math.sin(phi) * Math.sin(theta);
+    pPos[i*3+2] = r * Math.cos(phi);
+  }
+  pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+  const pMat = new THREE.PointsMaterial({
+    color: 0xffc107,
+    size: 0.025,
+    transparent: true,
+    opacity: 0.7,
+    depthWrite: false,
+  });
+  const particles = new THREE.Points(pGeo, pMat);
+  scene.add(particles);
+
+  // Mouse
+  const mouse = { x: 0, y: 0, tx: 0, ty: 0 };
+  window.addEventListener('mousemove', e => {
+    mouse.tx = (e.clientX / window.innerWidth) * 2 - 1;
+    mouse.ty = -((e.clientY / window.innerHeight) * 2 - 1);
+  });
+  window.addEventListener('touchmove', e => {
+    if (!e.touches[0]) return;
+    mouse.tx = (e.touches[0].clientX / window.innerWidth) * 2 - 1;
+    mouse.ty = -((e.touches[0].clientY / window.innerHeight) * 2 - 1);
+  }, { passive: true });
+
+  // Resize
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  // Animación
+  const clock = new THREE.Clock();
+  const blobPos = blob.geometry.attributes.position;
+
+  function animate(){
+    const t = clock.getElapsedTime();
+
+    // suaviza el ratón
+    mouse.x += (mouse.tx - mouse.x) * 0.05;
+    mouse.y += (mouse.ty - mouse.y) * 0.05;
+
+    // grupo sigue suavemente al ratón
+    group.rotation.y = t * 0.08 + mouse.x * 0.6;
+    group.rotation.x = Math.sin(t * 0.12) * 0.2 + mouse.y * 0.4;
+
+    // anillos: cada uno gira a su ritmo
+    rings.forEach((r, i) => {
+      r.rotation.x += 0.002 * (i + 1) * 0.6;
+      r.rotation.y += 0.003 * (i + 1) * 0.5;
+      const s = 1 + Math.sin(t * (0.5 + i * 0.2)) * 0.04;
+      r.scale.setScalar(s);
+    });
+
+    // blob: deformación procedural
+    for (let i = 0; i < basePositions.length; i += 3){
+      const ox = basePositions[i], oy = basePositions[i+1], oz = basePositions[i+2];
+      const n = Math.sin(ox * 2 + t * 1.4) * 0.06
+              + Math.cos(oy * 2 + t * 1.1) * 0.06
+              + Math.sin(oz * 2 + t * 1.7) * 0.05;
+      const k = 1 + n;
+      blobPos.array[i]   = ox * k;
+      blobPos.array[i+1] = oy * k;
+      blobPos.array[i+2] = oz * k;
+    }
+    blobPos.needsUpdate = true;
+    blob.geometry.computeVertexNormals();
+
+    // partículas en lenta rotación
+    particles.rotation.y = t * 0.02;
+    particles.rotation.x = t * 0.01;
+
+    // luces se pasean
+    p1.position.x = Math.cos(t * 0.4) * 6;
+    p1.position.y = Math.sin(t * 0.5) * 4;
+    p2.position.x = Math.cos(t * 0.3 + 2) * 6;
+    p2.position.y = Math.sin(t * 0.6 + 1) * 4;
+
+    renderer.render(scene, camera);
+    requestAnimationFrame(animate);
+  }
+  animate();
+})();
+
+/* =========================================================
+   CURSOR PERSONALIZADO + EFECTO MAGNÉTICO EN BOTONES
+========================================================= */
+(() => {
+  const dot  = document.getElementById('cursorDot');
+  const ring = document.getElementById('cursorRing');
+  if (!dot || !ring) return;
+
+  let mx = 0, my = 0, rx = 0, ry = 0;
+
+  window.addEventListener('mousemove', e => {
+    mx = e.clientX; my = e.clientY;
+    dot.style.transform = `translate(${mx}px, ${my}px) translate(-50%,-50%)`;
+  });
+
+  function loop(){
+    rx += (mx - rx) * 0.18;
+    ry += (my - ry) * 0.18;
+    ring.style.transform = `translate(${rx}px, ${ry}px) translate(-50%,-50%)`;
+    requestAnimationFrame(loop);
+  }
+  loop();
+
+  // hover sobre interactivos
+  document.querySelectorAll('a, button, [data-magnet]').forEach(el => {
+    el.addEventListener('mouseenter', () => ring.classList.add('hover'));
+    el.addEventListener('mouseleave', () => ring.classList.remove('hover'));
+  });
+
+  // efecto magnético
+  document.querySelectorAll('[data-magnet]').forEach(el => {
+    el.addEventListener('mousemove', e => {
+      const r = el.getBoundingClientRect();
+      const cx = r.left + r.width/2;
+      const cy = r.top + r.height/2;
+      const dx = (e.clientX - cx) * 0.18;
+      const dy = (e.clientY - cy) * 0.28;
+      el.style.transform = `translate(${dx}px, ${dy}px)`;
+    });
+    el.addEventListener('mouseleave', () => {
+      el.style.transform = 'translate(0,0)';
+    });
+  });
+})();
+</script>
+</body>
+</html>
